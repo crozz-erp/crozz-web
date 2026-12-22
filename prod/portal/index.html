@@ -43,8 +43,126 @@
 
   <title>CROZZ</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Empieza a bajar el programa enseguida (es el archivo más pesado). -->
+  <link rel="preload" as="script" href="main.dart.js?v=1797960451">
+
+  <!--
+    Pantalla de carga: se ve apenas abre la página, mientras baja el programa
+    (tarda más la primera vez y después de cada actualización). Se saca sola
+    con el primer cuadro que dibuja Flutter. Colores: ver crozz_colores.dart.
+  -->
+  <style>
+    @font-face {
+      font-family: "Outfit carga";
+      src: url("assets/assets/fonts/Outfit-700.ttf");
+      font-weight: 700;
+    }
+    html, body { margin: 0; background: #F8F1EA; }
+    #carga {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 20px; padding: 24px;
+      background: #F8F1EA; color: #352C29; text-align: center;
+      font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif;
+    }
+    #carga .marca {
+      font: 700 34px/1 "Outfit carga", system-ui, sans-serif;
+      letter-spacing: .08em;
+    }
+    #carga .barra {
+      width: 180px; height: 4px; border-radius: 2px; overflow: hidden;
+      background: #EADFD5;
+    }
+    #carga .barra::after {
+      content: ""; display: block; width: 40%; height: 100%;
+      border-radius: 2px; background: #E44F2F;
+      animation: carga 1.2s ease-in-out infinite alternate;
+    }
+    @keyframes carga { to { transform: translateX(150%); } }
+    #carga p { margin: 0; max-width: 340px; color: #6B5F5A; }
+    #carga button {
+      border: 0; border-radius: 10px; padding: 12px 24px; cursor: pointer;
+      background: #E44F2F; color: #FFFFFF; font: inherit; font-weight: 600;
+    }
+    #carga [hidden] { display: none; }
+    @media (prefers-color-scheme: dark) {
+      html, body, #carga { background: #1F1A18; }
+      #carga { color: #F8F1EA; }
+      #carga .barra { background: #3D3431; }
+      #carga p { color: #C9BDB5; }
+    }
+  </style>
 </head>
 <body>
+  <div id="carga" role="status">
+    <div class="marca">CROZZ</div>
+    <div class="barra"></div>
+    <p id="carga-texto">Cargando…</p>
+    <button id="carga-reintentar" type="button" hidden>Reintentar</button>
+  </div>
+  <script>
+    (function () {
+      var carga = document.getElementById('carga');
+      var texto = document.getElementById('carga-texto');
+      var boton = document.getElementById('carga-reintentar');
+      var CLAVE = 'crozz.carga.reintento';
+      var ingles = false;
+      // Mismo idioma que eligió la persona en la app (shared_preferences).
+      try {
+        ingles = localStorage.getItem('flutter.crozz.idioma') === '"en"';
+      } catch (e) {}
+      function decir(es, en) { texto.textContent = ingles ? en : es; }
+      function ofrecerReintento(es, en) {
+        decir(es, en);
+        boton.hidden = false;
+      }
+      if (ingles) boton.textContent = 'Try again';
+      decir('Cargando…', 'Loading…');
+      boton.onclick = function () { location.reload(); };
+
+      var actualizando = setTimeout(function () {
+        decir(
+          'Bajando la última versión. La primera vez tarda un poco más…',
+          'Downloading the latest version. The first time takes a bit longer…');
+      }, 4000);
+      var demorado = setTimeout(function () {
+        ofrecerReintento(
+          'Está tardando más de lo normal. Podés esperar o reintentar.',
+          'This is taking longer than usual. You can wait or try again.');
+      }, 30000);
+      function frenar() {
+        clearTimeout(actualizando);
+        clearTimeout(demorado);
+      }
+
+      window.addEventListener('flutter-first-frame', function () {
+        frenar();
+        carga.remove();
+        window.removeEventListener('error', alFallar, true);
+        try { sessionStorage.removeItem(CLAVE); } catch (e) {}
+      }, { once: true });
+
+      // Si se corta la bajada de un archivo del programa, reintenta sola una
+      // vez; si vuelve a fallar, avisa y deja el botón.
+      function alFallar(e) {
+        if (!e.target || e.target.tagName !== 'SCRIPT') return;
+        frenar();
+        var yaReintento = true;
+        try {
+          yaReintento = sessionStorage.getItem(CLAVE) === '1';
+          sessionStorage.setItem(CLAVE, '1');
+        } catch (err) {}
+        if (!yaReintento) return location.reload();
+        document.querySelector('#carga .barra').hidden = true;
+        ofrecerReintento(
+          'No se pudo cargar CROZZ. Revisá la conexión a internet.',
+          'CROZZ could not load. Check your internet connection.');
+      }
+      window.addEventListener('error', alFallar, true);
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -53,6 +171,6 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js" async></script>
+  <script src="flutter_bootstrap.js?v=1797960451" async></script>
 </body>
 </html>
